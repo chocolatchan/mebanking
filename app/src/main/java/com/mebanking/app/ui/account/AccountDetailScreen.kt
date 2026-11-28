@@ -1,9 +1,11 @@
 package com.mebanking.app.ui.account
 
 import android.widget.Toast
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,11 @@ import com.mebanking.app.domain.model.MortgageAccountDetails
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
+import com.mebanking.app.ui.theme.CardColorPreferences
+import com.mebanking.app.ui.theme.CardColorPreset
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.NapasEmvChip
+import com.mebanking.app.ui.theme.NapasLogoBadge
 import com.mebanking.app.ui.theme.RoundedNumericFontFamily
 import com.mebanking.app.ui.theme.SynchronizedStatusBar
 
@@ -192,47 +198,65 @@ fun AccountDetailContent(
                 }
             }
 
-            uiState.account != null -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 104.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                // 1. Primary Pastel Account Card (Minimalist & Flat)
-                item {
-                    ModernPrimaryAccountCard(
-                        account = uiState.account,
-                        holderName = uiState.userSession?.fullName ?: "NGUYỄN VĂN AN",
-                        onCopy = {
-                            clipboardManager.setText(AnnotatedString(uiState.account.accountNumber))
-                            Toast.makeText(context, "Đã sao chép số tài khoản: ${uiState.account.accountNumber}", Toast.LENGTH_SHORT).show()
-                        },
-                    )
-                }
+            uiState.account != null -> {
+                val paletteMap by CardColorPreferences.paletteByAccount.collectAsStateWithLifecycle()
+                val accountIdKey = uiState.account.id.toString()
+                val cardPreset = paletteMap[accountIdKey] ?: CardColorPreferences.getPreset(context, accountIdKey)
 
-                // 2. Chi tiết tài khoản & Số dư (Account Specs)
-                item {
-                    AccountDetailSpecsCard(
-                        account = uiState.account,
-                        uiState = uiState,
-                    )
-                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 104.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // 1. Primary Napas Account Card (matches chosen card color)
+                    item {
+                        ModernPrimaryAccountCard(
+                            account = uiState.account,
+                            holderName = uiState.userSession?.fullName ?: "NGUYỄN VĂN AN",
+                            cardPreset = cardPreset,
+                            onCopy = {
+                                clipboardManager.setText(AnnotatedString(uiState.account.accountNumber))
+                                Toast.makeText(context, "Đã sao chép số tài khoản: ${uiState.account.accountNumber}", Toast.LENGTH_SHORT).show()
+                            },
+                        )
+                    }
 
-                // 3. Hạn mức giao dịch (Daily Limits)
-                item {
-                    TransactionLimitsCard(
-                        accountType = uiState.account.accountType,
-                        minPerTxLimit = uiState.minPerTxLimit,
-                        dailyLimit = uiState.dailyLimit,
-                        singleLimit = uiState.singleLimit,
-                        atmLimit = uiState.atmLimit,
-                        usedDailyAmount = uiState.usedDailyAmount,
-                        remainingDailyAmount = uiState.remainingDailyAmount,
-                        dailyUsageProgress = uiState.dailyUsageProgress,
-                        usedAtmToday = uiState.usedAtmToday,
-                    )
-                }
+                    // 1b. Card Color Customizer
+                    item {
+                        CardColorPickerRow(
+                            selectedPreset = cardPreset,
+                            onSelectPreset = { preset ->
+                                CardColorPreferences.setPreset(context, accountIdKey, preset)
+                            },
+                        )
+                    }
+
+                    // 2. Chi tiết tài khoản & Số dư (Account Specs)
+                    item {
+                        AccountDetailSpecsCard(
+                            account = uiState.account,
+                            uiState = uiState,
+                            accentColor = cardPreset.accentColor,
+                        )
+                    }
+
+                    // 3. Hạn mức giao dịch (Daily Limits)
+                    item {
+                        TransactionLimitsCard(
+                            accountType = uiState.account.accountType,
+                            minPerTxLimit = uiState.minPerTxLimit,
+                            dailyLimit = uiState.dailyLimit,
+                            singleLimit = uiState.singleLimit,
+                            atmLimit = uiState.atmLimit,
+                            usedDailyAmount = uiState.usedDailyAmount,
+                            remainingDailyAmount = uiState.remainingDailyAmount,
+                            dailyUsageProgress = uiState.dailyUsageProgress,
+                            usedAtmToday = uiState.usedAtmToday,
+                            accentColor = cardPreset.accentColor,
+                        )
+                    }
 
                 // 4. Cài đặt & Tiện ích (Settings & Utilities)
                 // 4. Savings or Mortgage specialized details (if applicable)
@@ -253,6 +277,7 @@ fun AccountDetailContent(
                 uiState.mortgageDetails?.let { details ->
                     item { MortgageCard(details = details) }
                 }
+            }
             }
 
             uiState.userSession != null -> LazyColumn(
@@ -311,7 +336,196 @@ fun AccountDetailContent(
 // -----------------------------------------------------------------------------
 
 @Composable
+private fun CardColorPickerRow(
+    selectedPreset: CardColorPreset,
+    onSelectPreset: (CardColorPreset) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Màu thẻ",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = selectedPreset.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CardColorPreset.entries.forEach { preset ->
+                    val isSelected = preset == selectedPreset
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(preset.gradient))
+                            .then(
+                                if (isSelected) {
+                                    Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable { onSelectPreset(preset) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ModernPrimaryAccountCard(
+    account: Account,
+    holderName: String,
+    cardPreset: CardColorPreset = CardColorPreset.EMERALD,
+    onCopy: () -> Unit,
+) {
+    val formattedNo = remember(account.accountNumber) {
+        val compact = account.accountNumber.replace(" ", "")
+        if (compact.length > 4) compact.chunked(4).joinToString(" ") else account.accountNumber
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.linearGradient(colors = cardPreset.gradient))
+                .padding(20.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "MEBANKING",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.2.sp,
+                        color = Color.White,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                    ) {
+                        Text(
+                            text = account.accountType.label(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    NapasEmvChip(modifier = Modifier.size(width = 36.dp, height = 25.dp))
+                    Text(
+                        text = formattedNo,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = RoundedNumericFontFamily,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.18f),
+                        onClick = onCopy,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = "Sao chép số tài khoản",
+                            tint = Color.White,
+                            modifier = Modifier
+                                .padding(6.dp)
+                                .size(13.dp),
+                        )
+                    }
+                }
+
+                Column {
+                    Text(
+                        text = "SỐ DƯ KHẢ DỤNG",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.76f),
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatVnd(account.balance),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = RoundedNumericFontFamily,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "CHỦ TÀI KHOẢN",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = Color.White.copy(alpha = 0.72f),
+                        )
+                        Text(
+                            text = holderName.uppercase(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    NapasLogoBadge(logoHeight = 18.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegacyUnusedPrimaryCard(
     account: Account,
     holderName: String,
     onCopy: () -> Unit,
@@ -473,6 +687,7 @@ private fun ModernPrimaryAccountCard(
 private fun AccountDetailSpecsCard(
     account: Account,
     uiState: AccountDetailUiState,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
     val statusText = account.status.ifBlank { "ACTIVE" }.let {
         when (it.uppercase()) {
@@ -602,6 +817,7 @@ private fun TransactionLimitsCard(
     remainingDailyAmount: Long,
     dailyUsageProgress: Float,
     usedAtmToday: Long,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
     val percentUsed = (dailyUsageProgress * 100f).toInt().coerceIn(0, 100)
     val isLocked = dailyLimit <= 0L

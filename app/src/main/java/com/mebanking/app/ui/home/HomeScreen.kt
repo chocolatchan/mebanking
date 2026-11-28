@@ -170,7 +170,10 @@ import com.mebanking.app.data.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.theme.BankGoldDark
 import com.mebanking.app.ui.theme.BankGoldPrimary
+import com.mebanking.app.ui.theme.CardColorPreferences
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.NapasEmvChip
+import com.mebanking.app.ui.theme.NapasLogoBadge
 import com.mebanking.app.ui.theme.TcbRedPrimary
 import com.mebanking.app.ui.components.M3EMotion
 import com.mebanking.app.ui.components.m3eBouncyPress
@@ -1271,8 +1274,6 @@ private fun NapasAccountsCarousel(
             state = carouselState,
             maxItemWidth = 316.dp,
             itemSpacing = 8.dp,
-            minSmallItemWidth = 14.dp,
-            maxSmallItemWidth = 26.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(192.dp),
@@ -1352,14 +1353,9 @@ private fun NapasAccountCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gradients = remember {
-        listOf(
-            listOf(Color(0xFF004B35), Color(0xFF007856), Color(0xFF0FA378)),
-            listOf(Color(0xFF0A2463), Color(0xFF15439B), Color(0xFF1E64C8)),
-            listOf(Color(0xFF1A2836), Color(0xFF28485C), Color(0xFF2D6F80)),
-        )
-    }
-    val palette = gradients[cardIndex % gradients.size]
+    val context = LocalContext.current
+    val paletteMap by CardColorPreferences.paletteByAccount.collectAsStateWithLifecycle()
+    val palette = paletteMap[account.id] ?: CardColorPreferences.getPreset(context, account.id, cardIndex)
     val formattedCardNo = remember(account.iban) {
         val compact = account.iban.replace(" ", "")
         if (compact.length > 4) compact.chunked(4).joinToString(" ") else account.iban
@@ -1375,7 +1371,7 @@ private fun NapasAccountCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(colors = palette)),
+                .background(Brush.linearGradient(colors = palette.gradient)),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val wavePath = Path().apply {
@@ -1551,72 +1547,10 @@ private fun NapasAccountCard(
                     }
 
                     Spacer(Modifier.width(8.dp))
-                    NapasMarkBadge()
+                    NapasLogoBadge(logoHeight = 18.dp)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun NapasEmvChip(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFF6DF86), Color(0xFFD6A329), Color(0xFFEDD06D)),
-            ),
-            cornerRadius = corner,
-        )
-        drawRoundRect(
-            color = Color(0xFF7D5A0B).copy(alpha = 0.55f),
-            cornerRadius = corner,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-        val lineColor = Color(0xFF6B4C08).copy(alpha = 0.52f)
-        val strokeW = 1.dp.toPx()
-        drawLine(
-            color = lineColor,
-            start = Offset(0f, size.height * 0.36f),
-            end = Offset(size.width, size.height * 0.36f),
-            strokeWidth = strokeW,
-        )
-        drawLine(
-            color = lineColor,
-            start = Offset(0f, size.height * 0.68f),
-            end = Offset(size.width, size.height * 0.68f),
-            strokeWidth = strokeW,
-        )
-        drawLine(
-            color = lineColor,
-            start = Offset(size.width * 0.36f, 0f),
-            end = Offset(size.width * 0.36f, size.height),
-            strokeWidth = strokeW,
-        )
-        drawLine(
-            color = lineColor,
-            start = Offset(size.width * 0.68f, 0f),
-            end = Offset(size.width * 0.68f, size.height),
-            strokeWidth = strokeW,
-        )
-    }
-}
-
-@Composable
-private fun NapasMarkBadge(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = Color.White.copy(alpha = 0.94f),
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_napas_logo),
-            contentDescription = "NAPAS",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .height(18.dp),
-        )
     }
 }
 

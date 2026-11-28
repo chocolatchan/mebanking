@@ -82,11 +82,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.mebanking.app.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mebanking.app.ui.theme.CardColorPreferences
+import com.mebanking.app.ui.theme.NapasEmvChip
+import com.mebanking.app.ui.theme.NapasLogoBadge
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
@@ -200,11 +205,9 @@ fun AccountSelectionCarousel(
             state = carouselState,
             maxItemWidth = 316.dp,
             itemSpacing = 8.dp,
-            minSmallItemWidth = 14.dp,
-            maxSmallItemWidth = 26.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(152.dp),
+                .height(164.dp),
         ) { page ->
             val account = accounts[page]
             val selected = account.id == selectedAccountId || page == carouselState.currentItem
@@ -214,6 +217,7 @@ fun AccountSelectionCarousel(
 
             AccountHeroCard(
                 account = account,
+                cardIndex = page,
                 selected = selected,
                 detailAlpha = detailAlpha,
                 onClick = {
@@ -261,16 +265,15 @@ fun AccountSelectionCarousel(
 @Composable
 private fun AccountHeroCard(
     account: Account,
+    cardIndex: Int = 0,
     selected: Boolean,
     detailAlpha: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gradientColors = if (selected) {
-        listOf(Color(0xFF004B35), Color(0xFF007856), Color(0xFF0FA378))
-    } else {
-        listOf(Color(0xFF1A2836), Color(0xFF28485C), Color(0xFF2D6F80))
-    }
+    val context = LocalContext.current
+    val paletteMap by CardColorPreferences.paletteByAccount.collectAsStateWithLifecycle()
+    val preset = paletteMap[account.id.toString()] ?: CardColorPreferences.getPreset(context, account.id.toString(), cardIndex)
     val formattedNo = remember(account.accountNumber) {
         val compact = account.accountNumber.replace(" ", "")
         if (compact.length > 4) compact.chunked(4).joinToString(" ") else account.accountNumber
@@ -286,7 +289,7 @@ private fun AccountHeroCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(colors = gradientColors)),
+                .background(Brush.linearGradient(colors = preset.gradient)),
         ) {
             Column(
                 modifier = Modifier
@@ -300,22 +303,22 @@ private fun AccountHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.White.copy(alpha = 0.18f),
-                        modifier = Modifier.weight(1f, fill = false),
+                    Text(
+                        text = "MEBANKING",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.1.sp,
+                        color = Color.White,
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.White.copy(alpha = 0.18f),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp),
-                            )
                             Text(
                                 text = account.accountType.label(),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -324,34 +327,40 @@ private fun AccountHeroCard(
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                        if (selected && detailAlpha > 0.4f) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Đang chọn",
+                                tint = Color.White.copy(alpha = detailAlpha),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
-
-                    if (selected && detailAlpha > 0.4f) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Đang chọn",
-                            tint = Color.White.copy(alpha = detailAlpha),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                 }
 
-                Text(
-                    text = formattedNo,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
-                        fontFeatureSettings = "tnum",
-                        fontSize = 13.sp,
-                    ),
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp,
-                    color = Color.White.copy(alpha = 0.9f * detailAlpha),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    NapasEmvChip(modifier = Modifier.size(width = 30.dp, height = 21.dp))
+                    Text(
+                        text = formattedNo,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
+                            fontFeatureSettings = "tnum",
+                            fontSize = 13.sp,
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp,
+                        color = Color.White.copy(alpha = 0.92f * detailAlpha),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -383,19 +392,7 @@ private fun AccountHeroCard(
                     }
 
                     Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.White.copy(alpha = 0.94f),
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_napas_logo),
-                            contentDescription = "NAPAS",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                                .height(14.dp),
-                        )
-                    }
+                    NapasLogoBadge(logoHeight = 14.dp)
                 }
             }
         }
