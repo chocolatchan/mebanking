@@ -120,7 +120,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.CarouselDefaults
 import androidx.compose.material3.carousel.CarouselState
-import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1271,12 +1271,13 @@ private fun NapasAccountsCarousel(
     val coroutineScope = rememberCoroutineScope()
 
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalUncontainedCarousel(
+        HorizontalCenteredHeroCarousel(
             state = carouselState,
-            itemWidth = 336.dp,
-            itemSpacing = 10.dp,
+            maxItemWidth = 336.dp,
+            itemSpacing = 8.dp,
+            minSmallItemWidth = 10.dp,
+            maxSmallItemWidth = 18.dp,
             flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = carouselState),
-            contentPadding = PaddingValues(start = 24.dp, end = 16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(192.dp),
@@ -1285,6 +1286,7 @@ private fun NapasAccountsCarousel(
             val visibleRatio = (carouselItemDrawInfo.size / carouselItemDrawInfo.maxSize.coerceAtLeast(1f))
                 .coerceIn(0f, 1f)
             val detailAlpha = ((visibleRatio - 0.4f) / 0.6f).coerceIn(0f, 1f)
+            val cardAlpha = 0.5f + 0.5f * detailAlpha
             val isCentered = page == carouselState.currentItem || visibleRatio >= 0.72f
 
             NapasAccountCard(
@@ -1309,7 +1311,8 @@ private fun NapasAccountsCarousel(
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .maskClip(RoundedCornerShape(26.dp)),
+                    .maskClip(RoundedCornerShape(26.dp))
+                    .graphicsLayer { alpha = cardAlpha },
             )
         }
 

@@ -64,7 +64,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.carousel.CarouselDefaults
-import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -202,12 +202,13 @@ fun AccountSelectionCarousel(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalUncontainedCarousel(
+        HorizontalCenteredHeroCarousel(
             state = carouselState,
-            itemWidth = 336.dp,
-            itemSpacing = 10.dp,
+            maxItemWidth = 336.dp,
+            itemSpacing = 8.dp,
+            minSmallItemWidth = 10.dp,
+            maxSmallItemWidth = 18.dp,
             flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = carouselState),
-            contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(164.dp),
@@ -217,6 +218,7 @@ fun AccountSelectionCarousel(
             val visibleRatio = (carouselItemDrawInfo.size / carouselItemDrawInfo.maxSize.coerceAtLeast(1f))
                 .coerceIn(0f, 1f)
             val detailAlpha = ((visibleRatio - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            val cardAlpha = 0.5f + 0.5f * detailAlpha
 
             AccountHeroCard(
                 account = account,
@@ -231,7 +233,8 @@ fun AccountSelectionCarousel(
                 },
                 modifier = Modifier
                     .fillMaxHeight()
-                    .maskClip(RoundedCornerShape(26.dp)),
+                    .maskClip(RoundedCornerShape(26.dp))
+                    .graphicsLayer { alpha = cardAlpha },
             )
         }
 
