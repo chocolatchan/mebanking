@@ -118,6 +118,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.carousel.CarouselDefaults
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -1274,7 +1275,8 @@ private fun NapasAccountsCarousel(
             state = carouselState,
             itemWidth = 336.dp,
             itemSpacing = 10.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = carouselState),
+            contentPadding = PaddingValues(start = 24.dp, end = 16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(192.dp),

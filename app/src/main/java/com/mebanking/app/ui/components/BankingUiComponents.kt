@@ -63,6 +63,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.carousel.CarouselDefaults
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -205,7 +206,8 @@ fun AccountSelectionCarousel(
             state = carouselState,
             itemWidth = 336.dp,
             itemSpacing = 10.dp,
-            contentPadding = PaddingValues(horizontal = 4.dp),
+            flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state = carouselState),
+            contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(164.dp),
