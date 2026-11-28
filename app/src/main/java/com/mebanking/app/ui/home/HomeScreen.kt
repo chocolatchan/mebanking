@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -496,25 +498,60 @@ private fun ModernAccountsContent(
             )
         }
 
-        // 2. VIP Bank Card (Overlaying the header)
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 10.dp),
-            ) {
-                VipBankMasterCard(
-                    uiState = uiState,
-                    isBalanceHidden = isBalanceHidden,
-                    onToggleBalanceVisibility = onToggleBalanceVisibility,
-                    onCopyAccount = onCopyAccount,
-                    onTransfer = { onNavigateToTransfer(null, null, null, null) },
-                    onDeposit = onNavigateToDeposit,
-                    onHistory = onNavigateToHistory,
-                    onOfficerDashboard = onNavigateToOfficerDashboard,
-                    isCustomer = isCustomer,
-                )
+        // 2. Top Napas Accounts Carousel (Customer) or VIP Bank Card (Officer)
+        if (isCustomer) {
+            if (uniqueAccounts.isEmpty()) {
+                item(key = "top-accounts-empty") {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(20.dp),
+                        )
+                    }
+                }
+            } else {
+                item(key = "top-accounts-napas-carousel") {
+                    NapasAccountsCarousel(
+                        accounts = uniqueAccounts,
+                        holderName = holderDisplayName,
+                        isBalanceHidden = isBalanceHidden,
+                        onToggleBalanceVisibility = onToggleBalanceVisibility,
+                        onCopyAccountNumber = onCopyAccount,
+                        onAccountClick = { account ->
+                            account.id.toLongOrNull()?.let(onNavigateToAccountDetail)
+                        },
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                    )
+                }
+            }
+        } else {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 10.dp),
+                ) {
+                    VipBankMasterCard(
+                        uiState = uiState,
+                        isBalanceHidden = isBalanceHidden,
+                        onToggleBalanceVisibility = onToggleBalanceVisibility,
+                        onCopyAccount = onCopyAccount,
+                        onTransfer = { onNavigateToTransfer(null, null, null, null) },
+                        onDeposit = onNavigateToDeposit,
+                        onHistory = onNavigateToHistory,
+                        onOfficerDashboard = onNavigateToOfficerDashboard,
+                        isCustomer = isCustomer,
+                    )
+                }
             }
         }
 
@@ -550,71 +587,6 @@ private fun ModernAccountsContent(
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-        }
-
-        // 6. Napas Payment Accounts Carousel (Customer only)
-        if (isCustomer) {
-            item {
-                Spacer(Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Tài khoản thanh toán",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Text(
-                            text = "${uniqueAccounts.size} thẻ NAPAS",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-            }
-
-            if (uniqueAccounts.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
-                    }
-                }
-            } else {
-                item(key = "accounts-napas-carousel") {
-                    NapasAccountsCarousel(
-                        accounts = uniqueAccounts,
-                        holderName = holderDisplayName,
-                        isBalanceHidden = isBalanceHidden,
-                        onToggleBalanceVisibility = onToggleBalanceVisibility,
-                        onCopyAccountNumber = onCopyAccount,
-                        onAccountClick = { account ->
-                            account.id.toLongOrNull()?.let(onNavigateToAccountDetail)
-                        },
-                        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
-                    )
-                }
-            }
         }
     }
 }
@@ -1297,13 +1269,13 @@ private fun NapasAccountsCarousel(
     Column(modifier = modifier.fillMaxWidth()) {
         HorizontalCenteredHeroCarousel(
             state = carouselState,
-            maxItemWidth = 328.dp,
-            itemSpacing = 10.dp,
-            minSmallItemWidth = 28.dp,
-            maxSmallItemWidth = 48.dp,
+            maxItemWidth = 316.dp,
+            itemSpacing = 8.dp,
+            minSmallItemWidth = 14.dp,
+            maxSmallItemWidth = 26.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(204.dp),
+                .height(192.dp),
         ) { page ->
             val account = accounts[page]
             val visibleRatio = (carouselItemDrawInfo.size / carouselItemDrawInfo.maxSize.coerceAtLeast(1f))
@@ -1438,51 +1410,45 @@ private fun NapasAccountCard(
                     .graphicsLayer { alpha = detailAlpha },
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Header: Bank identity + NFC & Card tier pill
+                // Header: Bank identity + Account type pill + NFC
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
-                        Text(
-                            text = "MEBANKING",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.4.sp,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = "THẺ GHI NỢ NỘI ĐỊA",
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 0.6.sp,
-                            color = Color.White.copy(alpha = 0.76f),
-                        )
-                    }
+                    Text(
+                        text = "MEBANKING",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.2.sp,
+                        color = Color.White,
+                    )
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = Color.White.copy(alpha = 0.16f),
+                            modifier = Modifier.widthIn(max = 136.dp),
                         ) {
                             Text(
                                 text = account.name,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
                         Icon(
                             imageVector = Icons.Filled.Contactless,
                             contentDescription = "Thanh toán không tiếp xúc",
                             tint = Color.White.copy(alpha = 0.88f),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -1491,9 +1457,9 @@ private fun NapasAccountCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    NapasEmvChip(modifier = Modifier.size(width = 38.dp, height = 27.dp))
+                    NapasEmvChip(modifier = Modifier.size(width = 34.dp, height = 24.dp))
 
                     Row(
                         modifier = Modifier.weight(1f),
@@ -1502,14 +1468,16 @@ private fun NapasAccountCard(
                     ) {
                         Text(
                             text = formattedCardNo,
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
                                 fontFeatureSettings = "tnum",
+                                fontSize = 14.sp,
                             ),
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.9.sp,
+                            letterSpacing = 0.7.sp,
                             color = Color.White,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Surface(
@@ -1522,8 +1490,8 @@ private fun NapasAccountCard(
                                 contentDescription = "Sao chép số thẻ/tài khoản",
                                 tint = Color.White,
                                 modifier = Modifier
-                                    .padding(5.dp)
-                                    .size(12.dp),
+                                    .padding(4.dp)
+                                    .size(11.dp),
                             )
                         }
                     }
@@ -1542,24 +1510,26 @@ private fun NapasAccountCard(
                         ) {
                             Text(
                                 text = "SỐ DƯ KHẢ DỤNG",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.72f),
-                                letterSpacing = 0.5.sp,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = Color.White.copy(alpha = 0.74f),
+                                letterSpacing = 0.4.sp,
+                                maxLines = 1,
                             )
                             Icon(
                                 imageVector = if (isBalanceHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
                                 contentDescription = "Ẩn hoặc hiện số dư",
                                 tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier
-                                    .size(15.dp)
+                                    .size(14.dp)
                                     .clickable(onClick = onToggleBalanceVisibility),
                             )
                         }
                         Text(
                             text = if (isBalanceHidden) "•••••••• đ" else CurrencyFormatter.formatVnd(account.balance),
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
                                 fontFeatureSettings = "tnum",
+                                fontSize = 18.sp,
                             ),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -1567,14 +1537,15 @@ private fun NapasAccountCard(
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(1.dp))
                         Text(
                             text = holderName.uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                             fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.8.sp,
-                            color = Color.White.copy(alpha = 0.88f),
+                            letterSpacing = 0.6.sp,
+                            color = Color.White.copy(alpha = 0.86f),
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -1638,47 +1609,14 @@ private fun NapasMarkBadge(modifier: Modifier = Modifier) {
         shape = RoundedCornerShape(10.dp),
         color = Color.White.copy(alpha = 0.94f),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Canvas(modifier = Modifier.size(width = 16.dp, height = 14.dp)) {
-                val blueWave = Path().apply {
-                    moveTo(0f, size.height * 0.25f)
-                    lineTo(size.width * 0.58f, size.height * 0.5f)
-                    lineTo(0f, size.height * 0.75f)
-                }
-                drawPath(
-                    path = blueWave,
-                    color = Color(0xFF0077C8),
-                    style = Stroke(width = 2.6.dp.toPx()),
-                )
-                val greenWave = Path().apply {
-                    moveTo(size.width * 0.42f, size.height * 0.16f)
-                    lineTo(size.width * 0.96f, size.height * 0.5f)
-                    lineTo(size.width * 0.42f, size.height * 0.84f)
-                }
-                drawPath(
-                    path = greenWave,
-                    color = Color(0xFF39B54A),
-                    style = Stroke(width = 2.4.dp.toPx()),
-                )
-            }
-            Text(
-                text = "napas",
-                style = MaterialTheme.typography.labelLarge.copy(fontStyle = FontStyle.Italic),
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF0B3B8C),
-                letterSpacing = (-0.3).sp,
-            )
-            Text(
-                text = "247",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF009B4D),
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_napas_logo),
+            contentDescription = "NAPAS",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .height(18.dp),
+        )
     }
 }
 

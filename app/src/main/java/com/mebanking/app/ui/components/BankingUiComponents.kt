@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -76,8 +78,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.mebanking.app.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -194,8 +200,8 @@ fun AccountSelectionCarousel(
             state = carouselState,
             maxItemWidth = 316.dp,
             itemSpacing = 8.dp,
-            minSmallItemWidth = 24.dp,
-            maxSmallItemWidth = 44.dp,
+            minSmallItemWidth = 14.dp,
+            maxSmallItemWidth = 26.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(152.dp),
@@ -260,110 +266,137 @@ private fun AccountHeroCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gradientColors = if (selected) {
+        listOf(Color(0xFF004B35), Color(0xFF007856), Color(0xFF0FA378))
+    } else {
+        listOf(Color(0xFF1A2836), Color(0xFF28485C), Color(0xFF2D6F80))
+    }
+    val formattedNo = remember(account.accountNumber) {
+        val compact = account.accountNumber.replace(" ", "")
+        if (compact.length > 4) compact.chunked(4).joinToString(" ") else account.accountNumber
+    }
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 3.dp else 0.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .fillMaxSize()
+                .background(Brush.linearGradient(colors = gradientColors)),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .graphicsLayer { alpha = detailAlpha.coerceAtLeast(0.2f) },
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                        modifier = Modifier.weight(1f, fill = false),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        if (detailAlpha > 0.1f) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
                             Text(
                                 text = account.accountType.label(),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = detailAlpha),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
                                 maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
+
+                    if (selected && detailAlpha > 0.4f) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "Đang chọn",
+                            tint = Color.White.copy(alpha = detailAlpha),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
 
-                if (selected && detailAlpha > 0.4f) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Đang chọn",
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = detailAlpha),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            Text(
-                text = account.accountNumber,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f * detailAlpha)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = detailAlpha)
-                },
-            )
-
-            Column(modifier = Modifier.graphicsLayer { alpha = detailAlpha }) {
                 Text(
-                    text = "Số dư khả dụng",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                )
-                Text(
-                    text = CurrencyFormatter.formatVnd(account.balance),
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    text = formattedNo,
+                    style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
                         fontFeatureSettings = "tnum",
+                        fontSize = 13.sp,
                     ),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
+                    letterSpacing = 0.6.sp,
+                    color = Color.White.copy(alpha = 0.9f * detailAlpha),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = detailAlpha },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "SỐ DƯ KHẢ DỤNG",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = Color.White.copy(alpha = 0.74f),
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatVnd(account.balance),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
+                                fontFeatureSettings = "tnum",
+                                fontSize = 17.sp,
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.White.copy(alpha = 0.94f),
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_napas_logo),
+                            contentDescription = "NAPAS",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .height(14.dp),
+                        )
+                    }
+                }
             }
         }
     }

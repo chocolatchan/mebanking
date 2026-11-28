@@ -15,6 +15,7 @@ import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.util.SafeMoneyMath
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -51,6 +52,9 @@ class DefaultTransactionService(
             return Result.failure(DomainError.InvalidData("Số tiền chuyển khoản phải lớn hơn 0"))
         }
         TransactionLimits.rangeViolationMessage(request.amount, "Số tiền chuyển khoản")?.let {
+            return Result.failure(DomainError.InvalidData(it))
+        }
+        checkDailyLimit(accountId = request.fromAccountId, amount = request.amount, isAtmWithdrawal = false)?.let {
             return Result.failure(DomainError.InvalidData(it))
         }
         if (request.idempotencyKey.isBlank()) {
@@ -211,6 +215,9 @@ class DefaultTransactionService(
         TransactionLimits.rangeViolationMessage(amount, "Số tiền thanh toán")?.let {
             return Result.failure(DomainError.InvalidData(it))
         }
+        checkDailyLimit(accountId = accountId, amount = amount, isAtmWithdrawal = false)?.let {
+            return Result.failure(DomainError.InvalidData(it))
+        }
         if (idempotencyKey.isBlank()) {
             return Result.failure(DomainError.InvalidData("Idempotency key không được để trống"))
         }
@@ -292,5 +299,39 @@ class DefaultTransactionService(
                 delta = delta,
             )
         )
+    }
+
+    private suspend fun checkDailyLimit(
+        accountId: Long,
+        amount: Long,
+        isAtmWithdrawal: Boolean,
+    ): String? {
+        val transactions = transactionRepository.getTransactionsForAccountSync(accountId)
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = cal.timeInMillis
+        val todayOutgoing = transactions.filter {
+            it.fromAccountId == accountId &&
+                it.status == TransactionStatus.SUCCESS &&
+                it.timestamp >= startOfDay &&
+                it.type != TransactionType.DEPOSIT
+        }
+        val usedToday = todayOutgoing.sumOf { it.amount }
+        if (usedToday + amount > TransactionLimits.MAX_AMOUNT_VND) {
+            return "Vượt quá hạn mức giao dịch trong ngày (tối đa 500.000.000 đ/ngày)"
+        }
+        if (isAtmWithdrawal) {
+            val usedAtmToday = todayOutgoing
+                .filter { it.type == TransactionType.WITHDRAWAL }
+                .sumOf { it.amount }
+            if (usedAtmToday + amount > 50_000_000L) {
+                return "Vượt quá hạn mức rút tiền ATM trong ngày (tối đa 50.000.000 đ/ngày)"
+            }
+        }
+        return null
     }
 }
