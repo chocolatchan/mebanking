@@ -28,7 +28,7 @@ data class AccountDetailUiState(
     val errorMessage: String? = null,
     val rateNotice: String? = null,
     val dailyLimit: Long = 500_000_000L,
-    val singleLimit: Long = 100_000_000L,
+    val singleLimit: Long = com.mebanking.app.domain.service.TransactionLimits.MAX_AMOUNT_VND,
     val atmLimit: Long = 50_000_000L,
     val holdBalance: Long = 0L,
     val branchName: String = "Chi nhánh TP. Hồ Chí Minh",

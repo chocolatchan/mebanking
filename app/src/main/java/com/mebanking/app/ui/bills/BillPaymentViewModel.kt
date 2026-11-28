@@ -10,6 +10,7 @@ import com.mebanking.app.domain.model.BillStatus
 import com.mebanking.app.domain.model.toDomainError
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.SimulatorService
+import com.mebanking.app.domain.service.TransactionLimits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,6 +158,10 @@ class BillPaymentViewModel(
         }
         if (accountId == null) {
             _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản thanh toán") }
+            return
+        }
+        TransactionLimits.rangeViolationMessage(bill.amount, "Số tiền thanh toán hóa đơn")?.let { violation ->
+            _uiState.update { it.copy(errorMessage = violation) }
             return
         }
         val session = sessionManager.currentSession

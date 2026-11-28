@@ -13,6 +13,7 @@ import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.TransactionService
 import com.mebanking.app.domain.service.FaceRecognitionService
 import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
+import com.mebanking.app.domain.service.TransactionLimits
 import com.mebanking.app.domain.model.AuthenticationDecision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -99,6 +100,8 @@ class TransferViewModel(
         when {
             session == null -> _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
             amount == null || amount <= 0 -> _uiState.update { it.copy(errorMessage = "Số tiền chuyển phải lớn hơn 0") }
+            TransactionLimits.rangeViolationMessage(amount, "Số tiền chuyển khoản") != null ->
+                _uiState.update { it.copy(errorMessage = TransactionLimits.rangeViolationMessage(amount, "Số tiền chuyển khoản")) }
             amount > 10_000_000L -> {
                 viewModelScope.launch {
                     val hasEnrolled = faceRecognitionService?.hasEnrolledFace(session.userId) ?: false
@@ -371,6 +374,10 @@ class TransferViewModel(
         val amount = state.parsedAmount
         if (amount == null || amount <= 0L) {
             _uiState.update { it.copy(errorMessage = "Số tiền chuyển phải lớn hơn 0") }
+            return
+        }
+        TransactionLimits.rangeViolationMessage(amount, "Số tiền chuyển khoản")?.let { limitErr ->
+            _uiState.update { it.copy(errorMessage = limitErr) }
             return
         }
         if (state.toAccountNumber.isBlank()) {

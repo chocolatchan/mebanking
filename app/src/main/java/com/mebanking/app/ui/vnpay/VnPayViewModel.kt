@@ -7,6 +7,7 @@ import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.toDomainError
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.service.TransactionLimits
 import com.mebanking.app.domain.service.TransactionService
 import com.mebanking.app.domain.service.vnpay.VnPayConfig
 import com.mebanking.app.domain.service.vnpay.VnPayPaymentGateway
@@ -41,7 +42,8 @@ data class VnPayUiState(
         get() = amountInput.trim().toLongOrNull()
 
     val canPay: Boolean
-        get() = !isLoading && !isProcessing && selectedAccount != null && (parsedAmount ?: 0L) >= 10_000L
+        get() = !isLoading && !isProcessing && selectedAccount != null &&
+            (parsedAmount ?: 0L) in TransactionLimits.MIN_AMOUNT_VND..TransactionLimits.MAX_AMOUNT_VND
 }
 
 class VnPayViewModel(
@@ -114,8 +116,12 @@ class VnPayViewModel(
             _uiState.update { it.copy(errorMessage = "Không tìm thấy tài khoản thanh toán hợp lệ") }
             return
         }
-        if (amount == null || amount < 10_000L) {
-            _uiState.update { it.copy(errorMessage = "Số tiền thanh toán VNPay tối thiểu 10.000 đ") }
+        if (amount == null || amount <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Số tiền thanh toán VNPay phải lớn hơn 0") }
+            return
+        }
+        TransactionLimits.rangeViolationMessage(amount, "Số tiền thanh toán VNPay")?.let { limitErr ->
+            _uiState.update { it.copy(errorMessage = limitErr) }
             return
         }
         if (account.balance < amount) {
@@ -158,6 +164,10 @@ class VnPayViewModel(
         val state = _uiState.value
         val account = state.selectedAccount ?: return
         val amount = state.parsedAmount ?: return
+        TransactionLimits.rangeViolationMessage(amount, "Số tiền thanh toán VNPay")?.let { limitErr ->
+            _uiState.update { it.copy(activePaymentUrl = null, errorMessage = limitErr) }
+            return
+        }
         if (account.balance < amount && responseCode == "00") {
             _uiState.update { it.copy(activePaymentUrl = null, errorMessage = "Số dư tài khoản không đủ") }
             return

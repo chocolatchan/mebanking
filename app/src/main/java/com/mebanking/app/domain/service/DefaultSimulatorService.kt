@@ -63,6 +63,9 @@ class DefaultSimulatorService(
         if (amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền chuyển liên ngân hàng phải lớn hơn 0"))
         }
+        TransactionLimits.rangeViolationMessage(amount, "Số tiền chuyển liên ngân hàng")?.let {
+            return Result.failure(DomainError.InvalidData(it))
+        }
         if (idempotencyKey.isBlank()) {
             return Result.failure(DomainError.InvalidData("Idempotency key không được để trống"))
         }
@@ -163,6 +166,9 @@ class DefaultSimulatorService(
 
         val bill = simulatorRepository.getBillById(billId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy hóa đơn cần thanh toán"))
+        TransactionLimits.rangeViolationMessage(bill.amount, "Số tiền thanh toán hóa đơn")?.let {
+            return Result.failure(DomainError.InvalidData(it))
+        }
 
         SessionAuthorization.requireOwnedAccount(
             accountOwnerId = bill.userId,

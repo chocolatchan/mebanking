@@ -183,4 +183,20 @@ class CashTransactionViewModelTest {
         }
         assertEquals(initialBalance, db.accountDao().getById(account.id)?.balance)
     }
+
+    @Test
+    fun depositAndWithdraw_rejectAmountsOutside2kTo500mRange() = runTest {
+        val depositVm = DepositViewModel(transactionService, accountRepository, sessionManager)
+        depositVm.uiState.first { !it.isLoading }
+
+        depositVm.changeAmount("1500")
+        depositVm.beginAuthenticationChallenge()
+        assertTrue(depositVm.uiState.value.errorMessage?.contains("2.000") == true)
+        assertFalse(depositVm.uiState.value.showOtpDialog)
+
+        depositVm.changeAmount("500000001")
+        depositVm.beginAuthenticationChallenge()
+        assertTrue(depositVm.uiState.value.errorMessage?.contains("500.000.000") == true)
+        assertFalse(depositVm.uiState.value.showFaceVerificationDialog)
+    }
 }

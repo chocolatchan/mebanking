@@ -12,6 +12,7 @@ import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
 import com.mebanking.app.domain.service.FaceRecognitionService
 import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.service.TransactionLimits
 import com.mebanking.app.domain.service.TransactionService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -125,7 +126,9 @@ abstract class CashTransactionViewModel(
         when {
             account == null -> _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản") }
             (amount ?: 0L) <= 0L -> _uiState.update { it.copy(errorMessage = "Số tiền phải lớn hơn 0") }
-            operation == CashOperation.WITHDRAWAL && amount!! > account.balance ->
+            TransactionLimits.rangeViolationMessage(amount!!, "Số tiền giao dịch") != null ->
+                _uiState.update { it.copy(errorMessage = TransactionLimits.rangeViolationMessage(amount, "Số tiền giao dịch")) }
+            operation == CashOperation.WITHDRAWAL && amount > account.balance ->
                 _uiState.update { it.copy(errorMessage = "Số tiền rút vượt quá số dư khả dụng") }
             else -> _uiState.update { it.copy(showConfirmation = true, errorMessage = null) }
         }
@@ -143,6 +146,8 @@ abstract class CashTransactionViewModel(
             session == null -> _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
             account == null -> _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản") }
             amount == null || amount <= 0L -> _uiState.update { it.copy(errorMessage = "Số tiền phải lớn hơn 0") }
+            TransactionLimits.rangeViolationMessage(amount, "Số tiền giao dịch") != null ->
+                _uiState.update { it.copy(errorMessage = TransactionLimits.rangeViolationMessage(amount, "Số tiền giao dịch")) }
             operation == CashOperation.WITHDRAWAL && amount > account.balance ->
                 _uiState.update { it.copy(errorMessage = "Số tiền rút vượt quá số dư khả dụng") }
             amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD -> {

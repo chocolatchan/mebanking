@@ -5,6 +5,7 @@ import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.toDomainError
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.service.TransactionLimits
 import com.mebanking.app.domain.service.TransactionService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -50,6 +51,9 @@ internal suspend fun debitCustomerAccountForService(
     note: String,
     selectedAccountId: Long? = null,
 ): Result<Unit> {
+    TransactionLimits.rangeViolationMessage(amountVnd, "Số tiền thanh toán")?.let { violation ->
+        return Result.failure(IllegalArgumentException(violation))
+    }
     if (accountRepository == null || transactionService == null) {
         return Result.success(Unit)
     }

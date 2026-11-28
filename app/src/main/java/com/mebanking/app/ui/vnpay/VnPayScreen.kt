@@ -251,9 +251,9 @@ fun VnPayScreen(
                     amountInput = uiState.amountInput,
                     onAmountChanged = viewModel::onAmountChanged,
                     helperText = if (balance != null) {
-                        "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)} · Tối thiểu 10.000 đ"
+                        "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)} · Từ 2.000 đ đến 500.000.000 đ"
                     } else {
-                        "Số tiền tối thiểu 10.000 đ"
+                        "Tối thiểu 2.000 đ · Tối đa 500.000.000 đ"
                     },
                     quickAmounts = listOf(
                         "50000" to "50.000đ",

@@ -258,10 +258,10 @@ private fun CashTransactionContent(
                     val balance = state.selectedAccount?.balance
                     val helper = when {
                         state.operation == CashOperation.WITHDRAWAL && balance != null ->
-                            "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)} · Không rút vượt quá số dư"
+                            "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)} · Từ 2.000 đ đến 500.000.000 đ"
                         balance != null ->
-                            "Số dư hiện tại: ${CurrencyFormatter.formatVnd(balance)}"
-                        else -> "Nhập số tiền muốn thực hiện"
+                            "Số dư hiện tại: ${CurrencyFormatter.formatVnd(balance)} · Từ 2.000 đ đến 500.000.000 đ"
+                        else -> "Tối thiểu 2.000 đ · Tối đa 500.000.000 đ"
                     }
                     LargeAmountInputSection(
                         amountInput = state.amountInput,

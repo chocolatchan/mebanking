@@ -505,9 +505,9 @@ fun TransferContent(
                             amountInput = uiState.amountInput,
                             onAmountChanged = onAmountChanged,
                             helperText = if (balance != null) {
-                                "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)}"
+                                "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)} · Từ 2.000 đ đến 500.000.000 đ"
                             } else {
-                                "Nhập số tiền muốn chuyển"
+                                "Tối thiểu 2.000 đ · Tối đa 500.000.000 đ"
                             },
                             enabled = !uiState.isSubmitting,
                         )

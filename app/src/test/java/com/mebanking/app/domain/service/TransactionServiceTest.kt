@@ -320,7 +320,7 @@ class TransactionServiceTest {
         val request = TransferRequest(
             fromAccountId = 1L,
             toAccountId = 2L,
-            amount = 999_000_000L,
+            amount = 100_000_000L, // balance is only 50M, within 500M per-tx cap
             idempotencyKey = "XFR-EXCEED",
         )
         val result = transactionService.executeTransfer(request, customerSession)
@@ -599,5 +599,34 @@ class TransactionServiceTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is DomainError.AccountInactive)
+    }
+
+    @Test
+    fun validation_globalMin2kAndMax500mBounds_enforcedAcrossAllTransactions() = runTest {
+        // Below 2,000 VND -> rejected for transfer, deposit, withdrawal, and service payment
+        val lowTransfer = transactionService.executeTransfer(TransferRequest(1L, 2L, 1_999L, "LOW-XFR"), customerSession)
+        val lowDeposit = transactionService.executeDeposit(1L, 1_999L, "LOW-DEP", customerSession)
+        val lowWithdraw = transactionService.executeWithdrawal(1L, 1_500L, "LOW-WDR", customerSession)
+        val lowService = transactionService.executeServicePayment(1L, 1_000L, "Topup", "LOW-SVC", customerSession)
+
+        assertTrue(lowTransfer.exceptionOrNull() is DomainError.InvalidData)
+        assertTrue(lowDeposit.exceptionOrNull() is DomainError.InvalidData)
+        assertTrue(lowWithdraw.exceptionOrNull() is DomainError.InvalidData)
+        assertTrue(lowService.exceptionOrNull() is DomainError.InvalidData)
+
+        // Above 500,000,000 VND -> rejected for all transaction types
+        val highTransfer = transactionService.executeTransfer(TransferRequest(1L, 2L, 500_000_001L, "HIGH-XFR"), customerSession)
+        val highDeposit = transactionService.executeDeposit(1L, 500_000_001L, "HIGH-DEP", customerSession)
+        val highWithdraw = transactionService.executeWithdrawal(1L, 500_000_001L, "HIGH-WDR", customerSession)
+        val highService = transactionService.executeServicePayment(1L, 500_000_001L, "Hotel", "HIGH-SVC", customerSession)
+
+        assertTrue(highTransfer.exceptionOrNull() is DomainError.InvalidData)
+        assertTrue(highDeposit.exceptionOrNull() is DomainError.InvalidData)
+        assertTrue(highWithdraw.exceptionOrNull() is DomainError.InvalidData)
+        assertTrue(highService.exceptionOrNull() is DomainError.InvalidData)
+
+        // Exact lower boundary 2,000 VND & upper boundary 500,000,000 VND (deposit allowed) succeed
+        assertTrue(transactionService.executeTransfer(TransferRequest(1L, 2L, 2_000L, "MIN-OK-XFR"), customerSession).isSuccess)
+        assertTrue(transactionService.executeDeposit(1L, 500_000_000L, "MAX-OK-DEP", customerSession).isSuccess)
     }
 }
