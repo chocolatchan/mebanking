@@ -121,6 +121,7 @@ class ViewModelFactory(
                 AccountDetailViewModel(
                     accountService = container.accountService,
                     sessionManager = container.sessionManager,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(FlightBookingViewModel::class.java) -> {

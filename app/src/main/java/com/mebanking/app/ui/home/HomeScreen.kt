@@ -116,6 +116,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.carousel.CarouselState
+import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -125,21 +127,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -465,19 +474,8 @@ private fun ModernAccountsContent(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val scrollExpandProgress by remember(listState) {
-        derivedStateOf {
-            val idx = listState.firstVisibleItemIndex
-            val offset = listState.firstVisibleItemScrollOffset
-            ((idx * 240f + offset) / 140f).coerceIn(0f, 1f)
-        }
-    }
-    var manuallyExpanded by remember { mutableStateOf(false) }
-    val expandProgress by animateFloatAsState(
-        targetValue = if (manuallyExpanded) 1f else scrollExpandProgress,
-        label = "accountsStackExpansion",
-    )
     val uniqueAccounts = remember(uiState.accounts) { uiState.accounts.distinctBy { it.id } }
+    val holderDisplayName = uiState.currentUser?.fullName?.takeIf { it.isNotBlank() } ?: "CHỦ TÀI KHOẢN"
 
     LazyColumn(
         state = listState,
@@ -554,7 +552,7 @@ private fun ModernAccountsContent(
             )
         }
 
-        // 6. Accounts Stacked Deck Section (Customer only — expands as user scrolls down)
+        // 6. Napas Payment Accounts Carousel (Customer only)
         if (isCustomer) {
             item {
                 Spacer(Modifier.height(20.dp))
@@ -573,14 +571,9 @@ private fun ModernAccountsContent(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        onClick = { manuallyExpanded = !manuallyExpanded },
                     ) {
                         Text(
-                            text = if (uniqueAccounts.size > 1) {
-                                "${uniqueAccounts.size} TK · ${if (expandProgress > 0.5f) "Thu gọn" else "Bung thẻ"}"
-                            } else {
-                                "${uniqueAccounts.size} tài khoản"
-                            },
+                            text = "${uniqueAccounts.size} thẻ NAPAS",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             fontWeight = FontWeight.SemiBold,
@@ -608,15 +601,17 @@ private fun ModernAccountsContent(
                     }
                 }
             } else {
-                item(key = "accounts-stacked-deck") {
-                    StackedAccountsDeck(
+                item(key = "accounts-napas-carousel") {
+                    NapasAccountsCarousel(
                         accounts = uniqueAccounts,
+                        holderName = holderDisplayName,
                         isBalanceHidden = isBalanceHidden,
-                        expandProgress = expandProgress,
+                        onToggleBalanceVisibility = onToggleBalanceVisibility,
+                        onCopyAccountNumber = onCopyAccount,
                         onAccountClick = { account ->
                             account.id.toLongOrNull()?.let(onNavigateToAccountDetail)
                         },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
                     )
                 }
             }
@@ -1259,146 +1254,430 @@ private fun UtilityGridItem(
 }
 
 // -----------------------------------------------------------------------------
-// Individual Account Item in Account List (Vector Icon)
+// Napas-Inspired Payment Cards in M3 Expressive Centered Hero Carousel
 // -----------------------------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StackedAccountsDeck(
+private fun NapasAccountsCarousel(
     accounts: List<Account>,
+    holderName: String,
     isBalanceHidden: Boolean,
-    expandProgress: Float,
+    onToggleBalanceVisibility: () -> Unit,
+    onCopyAccountNumber: (String) -> Unit,
     onAccountClick: (Account) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardHeight = 84.dp
-    val peekStep = 18.dp
-    val expandedStep = cardHeight + 10.dp
-    val collapsedTotal = cardHeight + peekStep * (accounts.size - 1)
-    val expandedTotal = cardHeight * accounts.size + 10.dp * (accounts.size - 1)
-    val totalHeight = lerp(collapsedTotal, expandedTotal, expandProgress)
+    if (accounts.isEmpty()) return
 
-    val tonalPalette = listOf(
-        MaterialTheme.colorScheme.surfaceContainerHighest,
-        MaterialTheme.colorScheme.secondaryContainer,
-        MaterialTheme.colorScheme.tertiaryContainer,
-        MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
+    if (accounts.size == 1) {
+        NapasAccountCard(
+            account = accounts.first(),
+            cardIndex = 0,
+            holderName = holderName,
+            isBalanceHidden = isBalanceHidden,
+            detailAlpha = 1f,
+            onToggleBalanceVisibility = onToggleBalanceVisibility,
+            onCopyAccountNumber = { onCopyAccountNumber(accounts.first().iban) },
+            onClick = { onAccountClick(accounts.first()) },
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(200.dp),
+        )
+        return
+    }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(totalHeight),
-    ) {
-        accounts.forEachIndexed { index, account ->
-            val offsetY = lerp(peekStep * index, expandedStep * index, expandProgress)
-            val collapsedScale = (1f - index * 0.045f).coerceAtLeast(0.84f)
-            val cardScale = collapsedScale + (1f - collapsedScale) * expandProgress
-            val containerColor = tonalPalette[index % tonalPalette.size]
+    val accountKeys = remember(accounts) { accounts.map { it.id } }
+    val carouselState = remember(accountKeys) {
+        CarouselState(currentItem = 0) { accounts.size }
+    }
+    val coroutineScope = rememberCoroutineScope()
 
-            ModernAccountItem(
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalCenteredHeroCarousel(
+            state = carouselState,
+            maxItemWidth = 328.dp,
+            itemSpacing = 10.dp,
+            minSmallItemWidth = 28.dp,
+            maxSmallItemWidth = 48.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(204.dp),
+        ) { page ->
+            val account = accounts[page]
+            val visibleRatio = (carouselItemDrawInfo.size / carouselItemDrawInfo.maxSize.coerceAtLeast(1f))
+                .coerceIn(0f, 1f)
+            val detailAlpha = ((visibleRatio - 0.4f) / 0.6f).coerceIn(0f, 1f)
+            val isCentered = page == carouselState.currentItem || visibleRatio >= 0.72f
+
+            NapasAccountCard(
                 account = account,
+                cardIndex = page,
+                holderName = holderName,
                 isBalanceHidden = isBalanceHidden,
-                containerColor = containerColor,
-                onClick = { onAccountClick(account) },
+                detailAlpha = detailAlpha,
+                onToggleBalanceVisibility = onToggleBalanceVisibility,
+                onCopyAccountNumber = { onCopyAccountNumber(account.iban) },
+                onClick = {
+                    if (isCentered) {
+                        onAccountClick(account)
+                    } else {
+                        coroutineScope.launch {
+                            carouselState.animateScrollToItem(
+                                page,
+                                animationSpec = M3EMotion.spatialSpring(),
+                            )
+                        }
+                    }
+                },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(cardHeight)
-                    .offset(y = offsetY)
-                    .zIndex((accounts.size - index).toFloat())
-                    .graphicsLayer {
-                        scaleX = cardScale
-                        scaleY = 1f
-                    },
+                    .fillMaxSize()
+                    .maskClip(RoundedCornerShape(26.dp)),
             )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(accounts.size) { idx ->
+                val isCurrent = idx == carouselState.currentItem
+                val dotWidth by animateDpAsState(
+                    targetValue = if (isCurrent) 22.dp else 6.dp,
+                    label = "napasDotWidth",
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .height(6.dp)
+                        .width(dotWidth)
+                        .clip(CircleShape)
+                        .background(
+                            if (isCurrent) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ModernAccountItem(
+private fun NapasAccountCard(
     account: Account,
+    cardIndex: Int,
+    holderName: String,
     isBalanceHidden: Boolean,
-    containerColor: Color,
+    detailAlpha: Float,
+    onToggleBalanceVisibility: () -> Unit,
+    onCopyAccountNumber: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gradients = remember {
+        listOf(
+            listOf(Color(0xFF004B35), Color(0xFF007856), Color(0xFF0FA378)),
+            listOf(Color(0xFF0A2463), Color(0xFF15439B), Color(0xFF1E64C8)),
+            listOf(Color(0xFF1A2836), Color(0xFF28485C), Color(0xFF2D6F80)),
+        )
+    }
+    val palette = gradients[cardIndex % gradients.size]
+    val formattedCardNo = remember(account.iban) {
+        val compact = account.iban.replace(" ", "")
+        if (compact.length > 4) compact.chunked(4).joinToString(" ") else account.iban
+    }
+
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(colors = palette)),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val wavePath = Path().apply {
+                    moveTo(0f, size.height * 0.72f)
+                    cubicTo(
+                        size.width * 0.28f, size.height * 0.45f,
+                        size.width * 0.62f, size.height * 0.96f,
+                        size.width, size.height * 0.34f,
+                    )
+                }
+                drawPath(
+                    path = wavePath,
+                    color = Color.White.copy(alpha = 0.08f),
+                    style = Stroke(width = 36f),
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.07f),
+                    radius = size.height * 0.68f,
+                    center = Offset(size.width * 0.92f, size.height * 0.14f),
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.05f),
+                    radius = size.height * 0.42f,
+                    center = Offset(size.width * 0.12f, size.height * 0.95f),
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+                    .graphicsLayer { alpha = detailAlpha },
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Header: Bank identity + NFC & Card tier pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = "MEBANKING",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.4.sp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = "THẺ GHI NỢ NỘI ĐỊA",
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 0.6.sp,
+                            color = Color.White.copy(alpha = 0.76f),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.White.copy(alpha = 0.16f),
+                        ) {
+                            Text(
+                                text = account.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Filled.Contactless,
+                            contentDescription = "Thanh toán không tiếp xúc",
+                            tint = Color.White.copy(alpha = 0.88f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                // Middle: Metallic EMV Chip + Grouped Account/Card Number
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    NapasEmvChip(modifier = Modifier.size(width = 38.dp, height = 27.dp))
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = formattedCardNo,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.9.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.16f),
+                            onClick = onCopyAccountNumber,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentCopy,
+                                contentDescription = "Sao chép số thẻ/tài khoản",
+                                tint = Color.White,
+                                modifier = Modifier
+                                    .padding(5.dp)
+                                    .size(12.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Bottom: Balance + Cardholder + NAPAS brand mark
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "SỐ DƯ KHẢ DỤNG",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.72f),
+                                letterSpacing = 0.5.sp,
+                            )
+                            Icon(
+                                imageVector = if (isBalanceHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                contentDescription = "Ẩn hoặc hiện số dư",
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .size(15.dp)
+                                    .clickable(onClick = onToggleBalanceVisibility),
+                            )
+                        }
+                        Text(
+                            text = if (isBalanceHidden) "•••••••• đ" else CurrencyFormatter.formatVnd(account.balance),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = holderName.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.8.sp,
+                            color = Color.White.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+                    NapasMarkBadge()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NapasEmvChip(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val corner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFF6DF86), Color(0xFFD6A329), Color(0xFFEDD06D)),
+            ),
+            cornerRadius = corner,
+        )
+        drawRoundRect(
+            color = Color(0xFF7D5A0B).copy(alpha = 0.55f),
+            cornerRadius = corner,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+        val lineColor = Color(0xFF6B4C08).copy(alpha = 0.52f)
+        val strokeW = 1.dp.toPx()
+        drawLine(
+            color = lineColor,
+            start = Offset(0f, size.height * 0.36f),
+            end = Offset(size.width, size.height * 0.36f),
+            strokeWidth = strokeW,
+        )
+        drawLine(
+            color = lineColor,
+            start = Offset(0f, size.height * 0.68f),
+            end = Offset(size.width, size.height * 0.68f),
+            strokeWidth = strokeW,
+        )
+        drawLine(
+            color = lineColor,
+            start = Offset(size.width * 0.36f, 0f),
+            end = Offset(size.width * 0.36f, size.height),
+            strokeWidth = strokeW,
+        )
+        drawLine(
+            color = lineColor,
+            start = Offset(size.width * 0.68f, 0f),
+            end = Offset(size.width * 0.68f, size.height),
+            strokeWidth = strokeW,
+        )
+    }
+}
+
+@Composable
+private fun NapasMarkBadge(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White.copy(alpha = 0.94f),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AccountBalance,
-                        contentDescription = "Tài khoản",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
+            Canvas(modifier = Modifier.size(width = 16.dp, height = 14.dp)) {
+                val blueWave = Path().apply {
+                    moveTo(0f, size.height * 0.25f)
+                    lineTo(size.width * 0.58f, size.height * 0.5f)
+                    lineTo(0f, size.height * 0.75f)
                 }
-
-                Column {
-                    Text(
-                        text = account.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = account.iban,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = if (isBalanceHidden) "•••••• đ" else CurrencyFormatter.formatVnd(account.balance),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                drawPath(
+                    path = blueWave,
+                    color = Color(0xFF0077C8),
+                    style = Stroke(width = 2.6.dp.toPx()),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Khả dụng",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
+                val greenWave = Path().apply {
+                    moveTo(size.width * 0.42f, size.height * 0.16f)
+                    lineTo(size.width * 0.96f, size.height * 0.5f)
+                    lineTo(size.width * 0.42f, size.height * 0.84f)
                 }
+                drawPath(
+                    path = greenWave,
+                    color = Color(0xFF39B54A),
+                    style = Stroke(width = 2.4.dp.toPx()),
+                )
             }
+            Text(
+                text = "napas",
+                style = MaterialTheme.typography.labelLarge.copy(fontStyle = FontStyle.Italic),
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF0B3B8C),
+                letterSpacing = (-0.3).sp,
+            )
+            Text(
+                text = "247",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF009B4D),
+            )
         }
     }
 }

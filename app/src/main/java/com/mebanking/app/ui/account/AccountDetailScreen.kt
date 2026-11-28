@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,6 +89,7 @@ import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.RoundedNumericFontFamily
 import com.mebanking.app.ui.theme.SynchronizedStatusBar
 
 @Composable
@@ -139,7 +141,7 @@ fun AccountDetailContent(
             LargeTopAppBar(
                 title = {
                     Text(
-                        "Chi tiết tài khoản & Hồ sơ",
+                        "Chi tiết tài khoản",
                         fontWeight = FontWeight.Bold,
                     )
                 },
@@ -220,9 +222,15 @@ fun AccountDetailContent(
                 // 3. Hạn mức giao dịch (Daily Limits)
                 item {
                     TransactionLimitsCard(
+                        accountType = uiState.account.accountType,
+                        minPerTxLimit = uiState.minPerTxLimit,
                         dailyLimit = uiState.dailyLimit,
                         singleLimit = uiState.singleLimit,
                         atmLimit = uiState.atmLimit,
+                        usedDailyAmount = uiState.usedDailyAmount,
+                        remainingDailyAmount = uiState.remainingDailyAmount,
+                        dailyUsageProgress = uiState.dailyUsageProgress,
+                        usedAtmToday = uiState.usedAtmToday,
                     )
                 }
 
@@ -466,105 +474,269 @@ private fun AccountDetailSpecsCard(
     account: Account,
     uiState: AccountDetailUiState,
 ) {
+    val statusText = account.status.ifBlank { "ACTIVE" }.let {
+        when (it.uppercase()) {
+            "ACTIVE", "ĐANG HOẠT ĐỘNG" -> "Đang hoạt động"
+            "LOCKED" -> "Đang tạm khóa"
+            "CLOSED" -> "Đã đóng"
+            else -> it
+        }
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.AccountBalance,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Thông tin chi tiết tài khoản",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.AccountBalance,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Thông tin chi tiết tài khoản",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
 
-            Spacer(Modifier.height(12.dp))
-            DetailRow("Số dư khả dụng", CurrencyFormatter.formatVnd(account.balance))
-            DetailRow("Số dư phong tỏa / tạm giữ", CurrencyFormatter.formatVnd(uiState.holdBalance))
-            DetailRow("Loại tiền tệ", uiState.currency)
-            DetailRow("Chi nhánh quản lý", uiState.branchName)
-            DetailRow("Ngày mở tài khoản", uiState.openDate)
-            DetailRow("Trạng thái", account.status.ifBlank { "Đang hoạt động" })
-            DetailRow("Phương thức xác thực", uiState.authMethod)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InfoMetricTile(
+                        label = "Số dư khả dụng",
+                        value = CurrencyFormatter.formatVnd(account.balance),
+                        isNumeric = true,
+                        highlight = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InfoMetricTile(
+                        label = "Tạm giữ / Phong tỏa",
+                        value = CurrencyFormatter.formatVnd(uiState.holdBalance),
+                        isNumeric = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InfoMetricTile(
+                        label = "Loại tiền tệ",
+                        value = "VND",
+                        subtitle = "Đồng Việt Nam",
+                        modifier = Modifier.weight(1f),
+                    )
+                    InfoMetricTile(
+                        label = "Ngày mở tài khoản",
+                        value = uiState.openDate,
+                        isNumeric = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InfoMetricTile(
+                        label = "Chi nhánh quản lý",
+                        value = uiState.branchName,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InfoMetricTile(
+                        label = "Phương thức xác thực",
+                        value = uiState.authMethod,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun TransactionLimitsCard(
+    accountType: AccountType,
+    minPerTxLimit: Long,
     dailyLimit: Long,
     singleLimit: Long,
     atmLimit: Long,
+    usedDailyAmount: Long,
+    remainingDailyAmount: Long,
+    dailyUsageProgress: Float,
+    usedAtmToday: Long,
 ) {
+    val percentUsed = (dailyUsageProgress * 100f).toInt().coerceIn(0, 100)
+    val isLocked = dailyLimit <= 0L
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.Shield,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Hạn mức giao dịch",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Daily Limit Bar
-            Text(
-                text = "Hạn mức chuyển tiền trong ngày",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Đã dùng: 0 đ",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Hạn mức giao dịch",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = if (isLocked) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                ) {
+                    Text(
+                        text = if (isLocked) "Tạm khóa" else "Hôm nay: $percentUsed%",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isLocked) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Hạn mức trong ngày",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "${CurrencyFormatter.formatVnd(dailyLimit)}/ngày",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = RoundedNumericFontFamily,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { dailyUsageProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = if (percentUsed >= 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InfoMetricTile(
+                            label = "Đã dùng hôm nay",
+                            value = CurrencyFormatter.formatVnd(usedDailyAmount),
+                            isNumeric = true,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.weight(1f),
+                        )
+                        InfoMetricTile(
+                            label = "Hạn mức còn lại",
+                            value = CurrencyFormatter.formatVnd(remainingDailyAmount),
+                            isNumeric = true,
+                            highlight = !isLocked,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                InfoMetricTile(
+                    label = "Mỗi giao dịch",
+                    value = if (singleLimit > 0L) CurrencyFormatter.formatVnd(singleLimit) else "Tạm khóa",
+                    subtitle = if (minPerTxLimit > 0L) "Tối thiểu ${CurrencyFormatter.formatVnd(minPerTxLimit)}" else null,
+                    isNumeric = singleLimit > 0L,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "Tối đa: ${CurrencyFormatter.formatVnd(dailyLimit)}/ngày",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                InfoMetricTile(
+                    label = "Rút tiền ATM / ngày",
+                    value = when {
+                        atmLimit > 0L -> CurrencyFormatter.formatVnd(atmLimit)
+                        accountType == AccountType.CHECKING -> "Tạm khóa"
+                        else -> "Không áp dụng"
+                    },
+                    subtitle = if (atmLimit > 0L) "Đã rút: ${CurrencyFormatter.formatVnd(usedAtmToday)}" else null,
+                    isNumeric = atmLimit > 0L,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { 0.05f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primaryContainer,
-            )
-
-            Spacer(Modifier.height(12.dp))
-            DetailRow("Hạn mức chuyển từng lần", "${CurrencyFormatter.formatVnd(singleLimit)}/giao dịch")
-            DetailRow("Hạn mức rút tiền ATM/ngày", "${CurrencyFormatter.formatVnd(atmLimit)}/ngày")
         }
     }
 }
@@ -730,23 +902,58 @@ private fun SavingCard(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            DetailRow("Lãi suất năm", "${account.interestRate}%")
-            account.payCycle?.takeIf { it.isNotBlank() }?.let { term ->
-                DetailRow("Kỳ hạn", term)
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InfoMetricTile(
+                        label = "Lãi suất năm",
+                        value = "${account.interestRate}% / năm",
+                        isNumeric = true,
+                        highlight = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InfoMetricTile(
+                        label = "Trạng thái",
+                        value = account.status.ifBlank { "Đang hoạt động" },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                val term = account.payCycle?.takeIf { it.isNotBlank() }
+                if (term != null || profit != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (term != null) {
+                            InfoMetricTile(
+                                label = "Kỳ hạn",
+                                value = term,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (profit != null) {
+                            InfoMetricTile(
+                                label = "Lợi nhuận tháng",
+                                value = CurrencyFormatter.formatVnd(profit),
+                                isNumeric = true,
+                                highlight = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
             }
-            DetailRow("Trạng thái", account.status)
             rateNotice?.let { notice ->
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = notice,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-            }
-            if (profit != null) {
-                Spacer(Modifier.height(8.dp))
-                DetailRow("Lợi nhuận tháng", CurrencyFormatter.formatVnd(profit))
             }
         }
     }
@@ -817,16 +1024,111 @@ private fun SavingCard(
 private fun MortgageCard(details: MortgageAccountDetails) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text("Khoản vay thế chấp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            DetailRow("Số tiền vay", CurrencyFormatter.formatVnd(details.loanAmount))
-            DetailRow("Dư nợ còn lại", CurrencyFormatter.formatVnd(details.remainingBalance))
-            DetailRow("Thanh toán định kỳ", CurrencyFormatter.formatVnd(details.monthlyPayment))
-            DetailRow("Chu kỳ", details.payCycle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                InfoMetricTile(
+                    label = "Số tiền vay",
+                    value = CurrencyFormatter.formatVnd(details.loanAmount),
+                    isNumeric = true,
+                    modifier = Modifier.weight(1f),
+                )
+                InfoMetricTile(
+                    label = "Dư nợ còn lại",
+                    value = CurrencyFormatter.formatVnd(details.remainingBalance),
+                    isNumeric = true,
+                    highlight = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                InfoMetricTile(
+                    label = "Thanh toán định kỳ",
+                    value = CurrencyFormatter.formatVnd(details.monthlyPayment),
+                    isNumeric = true,
+                    modifier = Modifier.weight(1f),
+                )
+                InfoMetricTile(
+                    label = "Chu kỳ thanh toán",
+                    value = details.payCycle,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoMetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    isNumeric: Boolean = false,
+    highlight: Boolean = false,
+    maxLines: Int = 1,
+    subtitle: String? = null,
+    containerColor: Color? = null,
+) {
+    val bgColor = containerColor ?: if (highlight) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = value,
+                style = if (isNumeric) {
+                    MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RoundedNumericFontFamily,
+                        fontFeatureSettings = "tnum",
+                    )
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
+                fontWeight = FontWeight.SemiBold,
+                color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = maxLines,
+                softWrap = maxLines > 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

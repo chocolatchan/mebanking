@@ -1,14 +1,21 @@
 package com.mebanking.app.ui.account
 
+import com.mebanking.app.data.local.entity.TransactionEntity
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.DomainError
 import com.mebanking.app.domain.model.MortgageAccountDetails
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.SessionState
+import com.mebanking.app.domain.model.TransactionResult
+import com.mebanking.app.domain.model.TransactionStatus
+import com.mebanking.app.domain.model.TransactionType
+import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.service.TransactionLimits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -181,5 +188,153 @@ class AccountDetailViewModelTest {
 
         assertNull(viewModel.uiState.value.account)
         assertEquals("Phiên đăng nhập đã hết hạn", viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun checkingAccount_updatesDailyAndAtmUsageFromTransactions_andDifferentiatesSavingAndLockedLimits() = runTest {
+        val checkingAccount = Account(
+            id = 10L,
+            userId = 1L,
+            accountNumber = "100999888777",
+            accountType = AccountType.CHECKING,
+            balance = 200_000_000L,
+            status = "ACTIVE",
+        )
+        val now = System.currentTimeMillis()
+        val oldYesterday = now - 2L * 24 * 60 * 60 * 1000L
+        val txFlow = MutableStateFlow(
+            listOf(
+                // Outgoing transfer today -> counts toward daily limit
+                TransactionEntity(
+                    id = 1L,
+                    fromAccountId = 10L,
+                    toAccountId = 20L,
+                    amount = 25_000_000L,
+                    type = TransactionType.INTERNAL_TRANSFER,
+                    status = TransactionStatus.SUCCESS,
+                    timestamp = now,
+                ),
+                // ATM withdrawal today -> counts toward both daily outflow & ATM usage
+                TransactionEntity(
+                    id = 2L,
+                    fromAccountId = 10L,
+                    amount = 5_000_000L,
+                    type = TransactionType.WITHDRAWAL,
+                    status = TransactionStatus.SUCCESS,
+                    timestamp = now,
+                ),
+                // Failed transaction today -> must NOT count
+                TransactionEntity(
+                    id = 3L,
+                    fromAccountId = 10L,
+                    amount = 100_000_000L,
+                    type = TransactionType.INTERBANK_TRANSFER,
+                    status = TransactionStatus.FAILED,
+                    timestamp = now,
+                ),
+                // Incoming deposit to account -> must NOT count
+                TransactionEntity(
+                    id = 4L,
+                    fromAccountId = null,
+                    toAccountId = 10L,
+                    amount = 40_000_000L,
+                    type = TransactionType.DEPOSIT,
+                    status = TransactionStatus.SUCCESS,
+                    timestamp = now,
+                ),
+                // Previous day transfer -> must NOT count for today
+                TransactionEntity(
+                    id = 5L,
+                    fromAccountId = 10L,
+                    toAccountId = 20L,
+                    amount = 10_000_000L,
+                    type = TransactionType.INTERNAL_TRANSFER,
+                    status = TransactionStatus.SUCCESS,
+                    timestamp = oldYesterday,
+                ),
+            ),
+        )
+        val fakeRepo = object : TransactionRepository {
+            override suspend fun executeTransfer(request: TransferRequest): Result<TransactionResult> =
+                Result.failure(DomainError.InvalidData())
+            override suspend fun executeDeposit(
+                accountId: Long,
+                amount: Long,
+                note: String?,
+                idempotencyKey: String?,
+            ): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
+            override suspend fun executeWithdrawal(
+                accountId: Long,
+                amount: Long,
+                note: String?,
+                idempotencyKey: String?,
+            ): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
+            override fun getTransactionsForAccount(accountId: Long): Flow<List<TransactionEntity>> = txFlow
+            override fun getTransactionsForUser(userId: Long): Flow<List<TransactionEntity>> = txFlow
+            override suspend fun getTransactionByIdForUser(id: Long, userId: Long): TransactionEntity? = null
+            override suspend fun getTransactionsForAccountSync(accountId: Long): List<TransactionEntity> = txFlow.value
+            override suspend fun count(): Int = txFlow.value.size
+            override suspend fun getTransactionById(id: Long): TransactionEntity? = null
+            override fun getAllTransactions(): Flow<List<TransactionEntity>> = txFlow
+            override suspend fun insertTransaction(transaction: TransactionEntity): Long = 0L
+        }
+
+        val viewModel = AccountDetailViewModel(
+            accountService = FakeAccountService(checkingAccount),
+            sessionManager = FakeSessionManager(session),
+            transactionRepository = fakeRepo,
+        )
+
+        viewModel.load(10L)
+        advanceUntilIdle()
+
+        var state = viewModel.uiState.value
+        assertEquals(TransactionLimits.MIN_AMOUNT_VND, state.minPerTxLimit)
+        assertEquals(TransactionLimits.MAX_AMOUNT_VND, state.dailyLimit)
+        assertEquals(50_000_000L, state.atmLimit)
+        assertEquals(30_000_000L, state.usedDailyAmount)
+        assertEquals(5_000_000L, state.usedAtmToday)
+        assertEquals(TransactionLimits.MAX_AMOUNT_VND - 30_000_000L, state.remainingDailyAmount)
+
+        // Reactive update when a new bill payment commits
+        txFlow.value = txFlow.value + TransactionEntity(
+            id = 6L,
+            fromAccountId = 10L,
+            amount = 2_500_000L,
+            type = TransactionType.BILL_PAYMENT,
+            status = TransactionStatus.SUCCESS,
+            timestamp = System.currentTimeMillis(),
+        )
+        advanceUntilIdle()
+
+        state = viewModel.uiState.value
+        assertEquals(32_500_000L, state.usedDailyAmount)
+        assertEquals(TransactionLimits.MAX_AMOUNT_VND - 32_500_000L, state.remainingDailyAmount)
+
+        // Saving account has atmLimit = 0 and Locked account has all limits 0
+        val savingViewModel = AccountDetailViewModel(
+            accountService = FakeAccountService(
+                checkingAccount.copy(id = 11L, accountType = AccountType.SAVING),
+            ),
+            sessionManager = FakeSessionManager(session),
+            transactionRepository = fakeRepo,
+        )
+        savingViewModel.load(11L)
+        advanceUntilIdle()
+        assertEquals(0L, savingViewModel.uiState.value.atmLimit)
+        assertEquals(TransactionLimits.MAX_AMOUNT_VND, savingViewModel.uiState.value.dailyLimit)
+
+        val lockedViewModel = AccountDetailViewModel(
+            accountService = FakeAccountService(
+                checkingAccount.copy(id = 12L, status = "LOCKED"),
+            ),
+            sessionManager = FakeSessionManager(session),
+            transactionRepository = fakeRepo,
+        )
+        lockedViewModel.load(12L)
+        advanceUntilIdle()
+        assertEquals(0L, lockedViewModel.uiState.value.dailyLimit)
+        assertEquals(0L, lockedViewModel.uiState.value.singleLimit)
+        assertEquals(0L, lockedViewModel.uiState.value.atmLimit)
     }
 }
