@@ -63,7 +63,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -201,10 +201,11 @@ fun AccountSelectionCarousel(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalCenteredHeroCarousel(
+        HorizontalUncontainedCarousel(
             state = carouselState,
-            maxItemWidth = 316.dp,
-            itemSpacing = 8.dp,
+            itemWidth = 336.dp,
+            itemSpacing = 10.dp,
+            contentPadding = PaddingValues(horizontal = 4.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(164.dp),
@@ -381,7 +382,7 @@ private fun AccountHeroCard(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
                                 fontFeatureSettings = "tnum",
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                             ),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,

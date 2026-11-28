@@ -119,7 +119,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.CarouselState
-import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1270,10 +1270,11 @@ private fun NapasAccountsCarousel(
     val coroutineScope = rememberCoroutineScope()
 
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalCenteredHeroCarousel(
+        HorizontalUncontainedCarousel(
             state = carouselState,
-            maxItemWidth = 316.dp,
-            itemSpacing = 8.dp,
+            itemWidth = 336.dp,
+            itemSpacing = 10.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(192.dp),
@@ -1525,7 +1526,7 @@ private fun NapasAccountCard(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = com.mebanking.app.ui.theme.RoundedNumericFontFamily,
                                 fontFeatureSettings = "tnum",
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                             ),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
