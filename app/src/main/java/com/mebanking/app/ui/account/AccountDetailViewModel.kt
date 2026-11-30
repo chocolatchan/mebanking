@@ -16,7 +16,10 @@ import com.mebanking.app.domain.model.toDomainError
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.TransactionLimits
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +45,7 @@ data class AccountDetailUiState(
     val usedAtmToday: Long = 0L,
     val holdBalance: Long = 0L,
     val branchName: String = "Chi nhánh TP. Hồ Chí Minh",
-    val openDate: String = "15/01/2023",
+    val openDate: String = SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")).format(Date()),
     val currency: String = "VND (Đồng Việt Nam)",
     val authMethod: String = "Smart OTP & Sinh trắc học",
     val isOttEnabled: Boolean = true,
