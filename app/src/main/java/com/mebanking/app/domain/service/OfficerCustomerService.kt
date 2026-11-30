@@ -331,7 +331,7 @@ class DefaultOfficerCustomerService(
         if (initialDeposit < 0L) {
             return Result.failure(DomainError.InvalidData("Tiền gửi ban đầu không được âm"))
         }
-        if (interestRate < 0.0 || interestRate > 15.0) {
+        if (!interestRate.isFinite() || interestRate < 0.0 || interestRate > 15.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất năm phải từ 0.0% đến 15.0%"))
         }
         if (termMonths !in 1..120) {
@@ -371,7 +371,7 @@ class DefaultOfficerCustomerService(
         if (loanAmount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền vay phải lớn hơn 0"))
         }
-        if (interestRate < 0.0 || interestRate > 25.0) {
+        if (!interestRate.isFinite() || interestRate < 0.0 || interestRate > 25.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất vay phải từ 0.0% đến 25.0%"))
         }
         if (termMonths !in 1..360) {
@@ -382,10 +382,12 @@ class DefaultOfficerCustomerService(
             return Result.failure(DomainError.InvalidData("Chu kỳ trả chỉ hỗ trợ MONTHLY hoặc BIWEEKLY"))
         }
 
-        val totalPeriods = if (normalizedCycle == "BIWEEKLY") termMonths * 2 else termMonths
-        val periodicPrincipal = kotlin.math.ceil(loanAmount.toDouble() / totalPeriods.toDouble())
-            .toLong()
-            .coerceAtLeast(1L)
+        val periodicPayment = BankInterestRatePolicy.calculateMortgagePeriodicPayment(
+            loanAmount = loanAmount,
+            annualRatePercent = interestRate,
+            termMonths = termMonths,
+            payCycle = normalizedCycle,
+        )
 
         val accountNumber = nextAccountNumber(targetUserId, AccountType.MORTGAGE)
         val entity = AccountEntity(
@@ -397,7 +399,7 @@ class DefaultOfficerCustomerService(
             interestRate = interestRate,
             status = "ACTIVE",
             loanAmount = loanAmount,
-            monthlyPayment = periodicPrincipal,
+            monthlyPayment = periodicPayment,
             payCycle = normalizedCycle,
         )
         val newId = accountDao.insert(entity)

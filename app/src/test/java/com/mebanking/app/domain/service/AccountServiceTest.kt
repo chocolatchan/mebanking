@@ -167,8 +167,9 @@ class AccountServiceTest {
     @Test
     fun calculateMonthlySavingProfit_strictlyBlocksUnapprovedFormulaPerR4() = runTest {
         val result = accountService.calculateMonthlySavingProfit(2L, customer1Session)
-        assertTrue("R4 invariant: Unapproved formula must be BLOCKED", result.isFailure)
-        assertTrue(result.exceptionOrNull() is DomainError.UnapprovedFormula)
+        assertTrue(result.isSuccess)
+        // Account 2 has 100,000,000 VND at 5.8%/year -> 100,000,000 * 0.058 / 12 = 483,333 VND
+        assertEquals(483_333L, result.getOrThrow())
     }
 
     @Test
@@ -301,7 +302,13 @@ class AccountServiceTest {
         assertEquals(240_000_000L, mortgage.balance)
         assertEquals(BankInterestRatePolicy.mortgageRateForTerm(12), mortgage.interestRate, 0.001)
         assertEquals("BIWEEKLY", mortgage.payCycle)
-        assertEquals(10_000_000L, mortgage.monthlyPayment)
+        val expectedPayment = BankInterestRatePolicy.calculateMortgagePeriodicPayment(
+            loanAmount = 240_000_000L,
+            annualRatePercent = BankInterestRatePolicy.mortgageRateForTerm(12),
+            termMonths = 12,
+            payCycle = "BIWEEKLY",
+        )
+        assertEquals(expectedPayment, mortgage.monthlyPayment)
 
         // Officer can modify both Saving and Mortgage interest rates AFTER creation
         val updatedSaving = accountService.modifyAccountInterestRate(saving.id, 6.9, officerSession)

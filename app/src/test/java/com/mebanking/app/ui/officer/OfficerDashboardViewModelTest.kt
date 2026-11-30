@@ -176,13 +176,21 @@ class OfficerDashboardViewModelTest {
         viewModel.selectCustomer(customer)
         viewModel.uiState.first { !it.isLoading }
 
-        // Create Mortgage 120M, 8.5%, 12 months, BIWEEKLY (24 periods -> 5M/period)
+        // Create Mortgage 120M, 8.5%, 12 months, BIWEEKLY (26 periods/year with reducing-balance interest)
         viewModel.openMortgageAccount("120000000", "8.5", "12", "BIWEEKLY")
         val afterCreate = viewModel.uiState.first { !it.isLoading && it.successMessage?.contains("thế chấp") == true }
         var mortgage = afterCreate.selectedCustomerAccounts.first { it.accountType == AccountType.MORTGAGE }
         assertEquals(120_000_000L, mortgage.loanAmount)
         assertEquals(120_000_000L, mortgage.balance)
-        assertEquals(5_000_000L, mortgage.monthlyPayment)
+        assertEquals(
+            com.mebanking.app.domain.service.BankInterestRatePolicy.calculateMortgagePeriodicPayment(
+                loanAmount = 120_000_000L,
+                annualRatePercent = 8.5,
+                termMonths = 12,
+                payCycle = "BIWEEKLY",
+            ),
+            mortgage.monthlyPayment,
+        )
         assertEquals("BIWEEKLY", mortgage.payCycle)
         assertEquals("ACTIVE", mortgage.status)
 

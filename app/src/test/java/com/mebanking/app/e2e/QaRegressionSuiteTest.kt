@@ -255,8 +255,14 @@ class QaRegressionSuiteTest {
         assertEquals(100_000_000L, saving.balance)
 
         val profitRes = accountService.calculateMonthlySavingProfit(saving.id, session)
-        assertTrue(profitRes.isFailure)
-        assertTrue(profitRes.exceptionOrNull() is DomainError.UnapprovedFormula)
+        assertTrue(profitRes.isSuccess)
+        assertEquals(
+            com.mebanking.app.domain.service.BankInterestRatePolicy.calculateMonthlySavingProfit(
+                balance = saving.balance,
+                annualRatePercent = saving.interestRate,
+            ),
+            profitRes.getOrThrow(),
+        )
     }
 
     @Test

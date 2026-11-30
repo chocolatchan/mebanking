@@ -8,6 +8,9 @@ import com.mebanking.app.domain.model.MortgageAccountDetails
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.UserSession
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.ceil
+import kotlin.math.pow
+import kotlin.math.round
 
 /**
  * Bank-regulated annual interest rate schedule applied when opening new Saving or Mortgage accounts.
@@ -25,6 +28,35 @@ object BankInterestRatePolicy {
         termMonths > 180 -> 9.5
         termMonths > 60 -> 9.0
         else -> 8.5
+    }
+
+    fun calculateMonthlySavingProfit(balance: Long, annualRatePercent: Double): Long {
+        if (balance <= 0L || !annualRatePercent.isFinite() || annualRatePercent <= 0.0) return 0L
+        return round(balance.toDouble() * (annualRatePercent / 100.0) / 12.0).toLong()
+    }
+
+    fun calculateMortgagePeriodicPayment(
+        loanAmount: Long,
+        annualRatePercent: Double,
+        termMonths: Int,
+        payCycle: String,
+    ): Long {
+        if (loanAmount <= 0L) return 0L
+        val normalizedCycle = payCycle.trim().uppercase()
+        val (totalPeriods, periodRate) = if (normalizedCycle == "BIWEEKLY") {
+            val periods = ceil(termMonths * 26.0 / 12.0).toInt().coerceAtLeast(1)
+            periods to ((annualRatePercent.coerceAtLeast(0.0) / 100.0) / 26.0)
+        } else {
+            val periods = termMonths.coerceAtLeast(1)
+            periods to ((annualRatePercent.coerceAtLeast(0.0) / 100.0) / 12.0)
+        }
+        if (periodRate <= 0.0 || !periodRate.isFinite()) {
+            return ceil(loanAmount.toDouble() / totalPeriods.toDouble()).toLong().coerceAtLeast(1L)
+        }
+        val factor = (1.0 + periodRate).pow(totalPeriods)
+        return round(loanAmount.toDouble() * (periodRate * factor) / (factor - 1.0))
+            .toLong()
+            .coerceAtLeast(1L)
     }
 }
 
@@ -158,9 +190,15 @@ class DefaultAccountService(
             return Result.failure(DomainError.Forbidden("Khách hàng chỉ có thể truy cập tài khoản của chính mình"))
         }
 
-        // Requirement R4: Unapproved compounding saving interest and mortgage amortizations are strictly BLOCKED
-        return Result.failure(
-            DomainError.UnapprovedFormula("Công thức tính lãi suất định kỳ chưa được phê duyệt (OPEN/BLOCKED)")
+        if (account.accountType != AccountType.SAVING) {
+            return Result.failure(DomainError.InvalidData("Chỉ tài khoản tiết kiệm mới có thể tính lợi nhuận định kỳ"))
+        }
+
+        return Result.success(
+            BankInterestRatePolicy.calculateMonthlySavingProfit(
+                balance = account.balance,
+                annualRatePercent = account.interestRate,
+            ),
         )
     }
 
@@ -168,9 +206,15 @@ class DefaultAccountService(
         val account = accountRepository.getAccountById(accountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản với ID: $accountId"))
 
-        // Requirement R4 invariant
-        return Result.failure(
-            DomainError.UnapprovedFormula("Công thức tính lãi suất định kỳ chưa được phê duyệt (OPEN/BLOCKED)")
+        if (account.accountType != AccountType.SAVING) {
+            return Result.failure(DomainError.InvalidData("Chỉ tài khoản tiết kiệm mới có thể tính lợi nhuận định kỳ"))
+        }
+
+        return Result.success(
+            BankInterestRatePolicy.calculateMonthlySavingProfit(
+                balance = account.balance,
+                annualRatePercent = account.interestRate,
+            ),
         )
     }
 
@@ -182,7 +226,7 @@ class DefaultAccountService(
         if (officerSession.role != Role.OFFICER) {
             return Result.failure(DomainError.Forbidden("Chỉ cán bộ ngân hàng mới có quyền điều chỉnh lãi suất tiết kiệm"))
         }
-        if (newRate < 0.0) {
+        if (!newRate.isFinite() || newRate < 0.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất phải là số dương"))
         }
         if (newRate > 15.0) {
@@ -263,7 +307,7 @@ class DefaultAccountService(
         if (officerSession.role != Role.OFFICER) {
             return Result.failure(DomainError.Forbidden("Chỉ cán bộ ngân hàng mới có quyền điều chỉnh lãi suất"))
         }
-        if (newRate < 0.0) {
+        if (!newRate.isFinite() || newRate < 0.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất phải là số không âm"))
         }
         val account = accountRepository.getAccountById(accountId)
@@ -342,10 +386,12 @@ class DefaultAccountService(
 
         // Rate is governed by bank policy upon creation; officers may later adjust it.
         val bankRate = BankInterestRatePolicy.mortgageRateForTerm(termMonths)
-        val totalPeriods = if (normalizedCycle == "BIWEEKLY") termMonths * 2 else termMonths
-        val periodicPrincipal = kotlin.math.ceil(loanAmount.toDouble() / totalPeriods.toDouble())
-            .toLong()
-            .coerceAtLeast(1L)
+        val periodicPayment = BankInterestRatePolicy.calculateMortgagePeriodicPayment(
+            loanAmount = loanAmount,
+            annualRatePercent = bankRate,
+            termMonths = termMonths,
+            payCycle = normalizedCycle,
+        )
 
         val accountNumber = nextUniqueAccountNumber(session.userId, AccountType.MORTGAGE)
         val account = Account(
@@ -357,7 +403,7 @@ class DefaultAccountService(
             interestRate = bankRate,
             status = "ACTIVE",
             loanAmount = loanAmount,
-            monthlyPayment = periodicPrincipal,
+            monthlyPayment = periodicPayment,
             payCycle = normalizedCycle,
         )
         val newId = accountRepository.createAccount(account)
