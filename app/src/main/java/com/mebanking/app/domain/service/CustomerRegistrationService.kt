@@ -122,8 +122,13 @@ class DefaultCustomerRegistrationService(
                         )
                     } else {
                         // 6. Automatically Create Default Checking Account with Welcome Bonus (50,000 VND)
+                        // Standardize primary checking account number to the customer's phone number
                         val initialBonus = 50_000L
-                        val accountNumber = "100" + String.format("%07d", newUserId)
+                        val accountNumber = if (accountDao.getByAccountNumber(trimmedPhone) == null) {
+                            trimmedPhone
+                        } else {
+                            "100" + String.format("%07d", newUserId)
+                        }
                         accountDao.insert(
                             AccountEntity(
                                 userId = newUserId,

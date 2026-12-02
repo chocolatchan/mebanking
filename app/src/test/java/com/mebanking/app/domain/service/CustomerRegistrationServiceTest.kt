@@ -86,7 +86,7 @@ class CustomerRegistrationServiceTest {
         assertEquals("Nguyễn Văn Mới", regResult.user.fullName)
         assertTrue(regResult.user.kycVerified)
         assertEquals(50_000L, regResult.initialBalance)
-        assertTrue(regResult.accountNumber.startsWith("100"))
+        assertEquals("0987654321", regResult.accountNumber)
 
         // Verify database state
         val savedUser = db.userDao().getByUsername("new_customer_01")
