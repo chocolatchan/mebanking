@@ -215,7 +215,10 @@ fun RegisterScreen(
             confirmButton = {
                 PrimaryActionButton(
                     text = "ĐĂNG NHẬP NGAY",
-                    onClick = onNavigateBackToLogin,
+                    onClick = {
+                        viewModel.reset()
+                        onNavigateBackToLogin()
+                    },
                 )
             },
         )
