@@ -126,10 +126,17 @@ fun RegisterScreen(
         )
     }
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.reset()
+    }
+
     // Success Dialog upon completed registration
     uiState.registrationResult?.let { result ->
         AlertDialog(
-            onDismissRequest = onNavigateBackToLogin,
+            onDismissRequest = {
+                viewModel.reset()
+                onNavigateBackToLogin()
+            },
             shape = RoundedCornerShape(24.dp),
             title = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
