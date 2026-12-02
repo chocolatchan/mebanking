@@ -85,6 +85,7 @@ object DatabaseSeeder {
                 currency = "VND",
                 interestRate = 5.8,
                 status = "ACTIVE",
+                payCycle = "12 tháng",
                 createdAt = 1700000000000L,
             ),
             AccountEntity(
@@ -97,7 +98,12 @@ object DatabaseSeeder {
                 interestRate = 8.5,
                 status = "ACTIVE",
                 loanAmount = 500_000_000L,
-                monthlyPayment = 15_000_000L,
+                monthlyPayment = com.mebanking.app.domain.service.BankInterestRatePolicy.calculateMortgagePeriodicPayment(
+                    loanAmount = 500_000_000L,
+                    annualRatePercent = 8.5,
+                    termMonths = 36,
+                    payCycle = "MONTHLY",
+                ),
                 payCycle = "MONTHLY",
                 createdAt = 1700000000000L,
             ),

@@ -70,12 +70,8 @@ class SavedContactStore(
     }
 
     private fun loadOrSeedContacts(): List<SavedContact> {
-        val serialized = prefs?.getString(KEY_CONTACTS, null)
-        if (serialized == null) {
-            persist(DefaultContactsSeed)
-            return DefaultContactsSeed
-        }
-        return decode(serialized)
+        val serialized = prefs?.getString(KEY_CONTACTS, null) ?: return emptyList()
+        return decode(serialized).filterNot { it.id.startsWith("seed-") }
     }
 
     private fun persist(list: List<SavedContact>) {
@@ -117,12 +113,6 @@ class SavedContactStore(
         private const val RECORD_SEP = "\n;;\n"
         private const val FIELD_SEP = "|~|"
 
-        val DefaultContactsSeed = listOf(
-            SavedContact(id = "seed-1", name = "Nguyễn Lan Anh", accountNumber = "100555666777", bank = "VCB", phone = "0901234567"),
-            SavedContact(id = "seed-2", name = "Trần Văn Bình", accountNumber = "200987654321", bank = "TCB", phone = "0912345678"),
-            SavedContact(id = "seed-3", name = "Tài khoản tiết kiệm", accountNumber = "200123456789", bank = "MEbanking"),
-            SavedContact(id = "seed-4", name = "Lê Hoàng Yến", accountNumber = "100888999111", bank = "MB", phone = "0934567890"),
-            SavedContact(id = "seed-5", name = "Phạm Quang Huy", accountNumber = "100666777222", bank = "ACB", phone = "0987654321"),
-        )
+        val DefaultContactsSeed: List<SavedContact> = emptyList()
     }
 }

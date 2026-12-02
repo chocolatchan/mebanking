@@ -965,36 +965,6 @@ private fun RecentRecipientsSection(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             RecipientAvatarItem(
-                name = "Lan Anh",
-                bank = "VCB",
-                initials = "LA",
-                onClick = { onRecipientClick("100555666777", "Nguyễn Lan Anh") },
-            )
-            RecipientAvatarItem(
-                name = "Văn Bình",
-                bank = "TCB",
-                initials = "VB",
-                onClick = { onRecipientClick("200987654321", "Trần Văn Bình") },
-            )
-            RecipientAvatarItem(
-                name = "Tiết kiệm",
-                bank = "MEB",
-                icon = Icons.Filled.AccountBalance,
-                onClick = { onRecipientClick("200123456789", "Tài khoản tiết kiệm") },
-            )
-            RecipientAvatarItem(
-                name = "Hoàng Yến",
-                bank = "MB",
-                initials = "HY",
-                onClick = { onRecipientClick("100888999111", "Lê Hoàng Yến") },
-            )
-            RecipientAvatarItem(
-                name = "Quang Huy",
-                bank = "ACB",
-                initials = "QH",
-                onClick = { onRecipientClick("100666777222", "Phạm Quang Huy") },
-            )
-            RecipientAvatarItem(
                 name = "Thêm mới",
                 bank = "24/7",
                 icon = Icons.Filled.Add,

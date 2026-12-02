@@ -65,7 +65,15 @@ class Tier1AccountDomainE2ETest : BasePhase3E2ETest() {
         assertEquals(AccountType.MORTGAGE, mortgage.accountType)
         assertEquals(0L, mortgage.balance)
         assertEquals(500_000_000L, mortgage.loanAmount ?: 0L)
-        assertEquals(15_000_000L, mortgage.monthlyPayment ?: 0L)
+        assertEquals(
+            com.mebanking.app.domain.service.BankInterestRatePolicy.calculateMortgagePeriodicPayment(
+                loanAmount = 500_000_000L,
+                annualRatePercent = 8.5,
+                termMonths = 36,
+                payCycle = "MONTHLY",
+            ),
+            mortgage.monthlyPayment ?: 0L,
+        )
     }
 
     @Test
