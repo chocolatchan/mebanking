@@ -221,7 +221,7 @@ private fun MobileTopupContent(
                         onValueChange = onPhoneChanged,
                         placeholder = {
                             Text(
-                                text = "09xxxxxxxx",
+                                text = "0xxxxxxxxx",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),

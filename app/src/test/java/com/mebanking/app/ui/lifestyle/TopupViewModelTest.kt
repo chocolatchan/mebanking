@@ -65,7 +65,10 @@ class TopupViewModelTest {
         assertFalse(viewModel.uiState.value.isValidPhoneNumber)
         assertFalse(viewModel.uiState.value.canTopup)
 
-        viewModel.onPhoneNumberChanged("0212345678") // not standard mobile prefix
+        viewModel.onPhoneNumberChanged("0212345678") // 10 digits starting with 0 is now valid
+        assertTrue(viewModel.uiState.value.isValidPhoneNumber)
+
+        viewModel.onPhoneNumberChanged("1234567890") // does not start with 0
         assertFalse(viewModel.uiState.value.isValidPhoneNumber)
     }
 

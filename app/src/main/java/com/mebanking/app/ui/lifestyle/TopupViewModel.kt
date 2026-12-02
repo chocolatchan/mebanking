@@ -49,7 +49,7 @@ data class TopupUiState(
     val errorMessage: String? = null,
 ) {
     val isValidPhoneNumber: Boolean
-        get() = phoneNumber.trim().matches(Regex("^0[3|5|7|8|9][0-9]{8}$"))
+        get() = phoneNumber.trim().matches(Regex("^0[0-9]{9}$"))
 
     val canTopup: Boolean
         get() = isValidPhoneNumber && selectedAmountVnd > 0L && !isLoading
@@ -185,7 +185,7 @@ class TopupViewModel(
     fun executeTopup() {
         val currentState = _uiState.value
         if (!currentState.isValidPhoneNumber) {
-            _uiState.update { it.copy(errorMessage = "Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu bằng 03, 05, 07, 08, 09)") }
+            _uiState.update { it.copy(errorMessage = "Số điện thoại không hợp lệ (cần 10 chữ số, bắt đầu bằng 0)") }
             return
         }
 
